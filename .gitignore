@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+venv.broken*/
+venv.bak/
+*.egg-info/
+
+# Node / MCP
+mcp/node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Runtime outputs
+*.txt
+!requirements.txt
+/tmp/

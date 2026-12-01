@@ -1,0 +1,28 @@
+# CaptionCatcher — doğrudan bağımlılıklar (pin'li)
+# Kurulum: /usr/bin/python3 -m venv venv && venv/bin/python -m pip install -r requirements.txt
+# Sistem gereksinimi (pip ile gelmez): ffmpeg -> sudo apt install ffmpeg
+#
+# !! DİKKAT — venv / Python sürüm uyuşmazlığı !!
+# venv'in lib/ klasörü ile venv/bin/python'inin işaret ettiği sürüm AYNI olmalıdır.
+#   Beklenen: venv/lib/python3.14/  +  Python 3.14
+# Bu bozulursa yorumlayıcı yanlış dizini arar, site-packages boş görünür ve
+# "ModuleNotFoundError: No module named 'youtube_transcript_api'" gibi
+# yanıltıcı hatalar verir — paketler diskte durur ama erişilemez olur.
+#
+# Teşhis (bozulduğunda çalıştır):
+#   venv/bin/python --version                 # gerçekten hangi sürüm çalışıyor
+#   venv/bin/python -c "import sys;print([p for p in sys.path if 'site-packages' in p])"
+#   ls venv/lib/                              # hangi sürüne ait olmalı
+#
+# Düzeltme (internet gerektirmez, yedek venv varsa):
+#   mv venv venv.broken && mv venv.bak venv
+# Tam onarım (yeniden kurulum, yavaş):
+#   rm -rf venv && /usr/bin/python3 -m venv venv \
+#     && venv/bin/python -m pip install -r requirements.txt
+#
+# Sürüm değiştirirken: yeni sürümle venv kur, SONRA eski sürümü sistemden
+# kaldır. Sırası tersine çevirilir (eski sürüm sistemden önce silinirse)
+# tam olarak bu hataya düşersin.
+yt-dlp==2026.8.19
+faster-whisper==1.2.1
+youtube-transcript-api==1.2.4
