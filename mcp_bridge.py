@@ -1,5 +1,4 @@
 """JSON köprüsü: MCP (Node) sunucusunun main.py fonksiyonlarını çağırması için.
-
 stdout'a yalnızca tek satır JSON yazar; ilerleme logları yakalanır.
 """
 from __future__ import annotations
@@ -13,25 +12,40 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 
-import main as app  # noqa: E402  (IPv4 yaması burada devreye girer)
+import main as app  # noqa: E402  (IPv4/TLS yamaları burada devreye girer)
 
 
 def _capture_stdout(func, *a, **kw):
-    """main.py içindeki print'leri yakalar; JSON çıktısını bozmasın diye."""
+    """main.py içindeki print'leri yakalar; hata olsa bile logları döndürür.
+    (sonuç, loglar, hata) üçlüsü döner.
+    """
     old = sys.stdout
     buf = io.StringIO()
     sys.stdout = buf
     try:
         result = func(*a, **kw)
+        return result, buf.getvalue(), None
+    except Exception as e:  # noqa: BLE001
+        return None, buf.getvalue(), e
     finally:
         sys.stdout = old
-    return result, buf.getvalue()
+
+
+def _emit(payload: dict) -> None:
+    print(json.dumps(payload, ensure_ascii=False))
 
 
 def main() -> int:
+    # Node spawn ortamında stdout kodlaması ne olursa olsun UTF-8 bas
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
     p = argparse.ArgumentParser()
     p.add_argument("--url", default=None)
-    p.add_argument("--model", default=app.DEFAULT_MODEL)
+    p.add_argument("--model", default=app.DEFAULT_MODEL,
+                   choices=["tiny", "base", "small", "medium"])
     p.add_argument("--language", default=None)
     p.add_argument("--force-stt", action="store_true")
     p.add_argument("--cookies-from-browser", default=None)
@@ -39,45 +53,45 @@ def main() -> int:
     args = p.parse_args()
 
     if args.wipe_models and not args.url:
-        removed, freed = app.wipe_model_cache()
-        print(json.dumps({"removed": removed, "freed_bytes": freed}, ensure_ascii=False))
+        (removed, freed), logs, err = _capture_stdout(app.wipe_model_cache)
+        if err is not None:
+            _emit({"error": str(err), "logs": logs.strip()})
+            return 1
+        _emit({"removed": removed, "freed_bytes": freed, "logs": logs.strip()})
         return 0
 
     if not args.url:
-        print(json.dumps({"error": "url gerekli"}, ensure_ascii=False))
+        _emit({"error": "url gerekli"})
         return 2
 
     video_id = app.extract_video_id(args.url)
     if not video_id:
-        print(json.dumps({"error": "Geçersiz YouTube URL veya video ID"}, ensure_ascii=False))
+        _emit({"error": "Geçersiz YouTube URL veya video ID"})
         return 2
 
     video_url = args.url if args.url.startswith("http") else f"https://www.youtube.com/watch?v={video_id}"
 
-    try:
-        (transcript, source), logs = _capture_stdout(
-            app.get_transcript_hybrid,
-            video_url,
-            video_id,
-            model_size=args.model,
-            language=args.language,
-            force_stt=args.force_stt,
-            cookies_from_browser=args.cookies_from_browser,
-        )
-    except Exception as e:  # noqa: BLE001
-        print(json.dumps({"error": str(e), "logs": ""}, ensure_ascii=False))
+    result, logs, err = _capture_stdout(
+        app.get_transcript_hybrid,
+        video_url,
+        video_id,
+        model_size=args.model,
+        language=args.language,
+        force_stt=args.force_stt,
+        cookies_from_browser=args.cookies_from_browser,
+    )
+    if err is not None:
+        _emit({"error": str(err), "video_id": video_id, "url": video_url, "logs": logs.strip()})
         return 1
 
-    print(json.dumps(
-        {
-            "video_id": video_id,
-            "url": video_url,
-            "source": source,
-            "transcript": transcript,
-            "logs": logs.strip(),
-        },
-        ensure_ascii=False,
-    ))
+    transcript, source = result
+    _emit({
+        "video_id": video_id,
+        "url": video_url,
+        "source": source,
+        "transcript": transcript,
+        "logs": logs.strip(),
+    })
     return 0
 
 

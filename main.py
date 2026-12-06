@@ -29,11 +29,6 @@ from pathlib import Path
 # davrandığı için requests/urllib3 üzerinden yapılan çağrılarda
 # "UNEXPECTED_EOF_WHILE_READING" hatası alınır. OP_IGNORE_UNEXPECTED_EOF ile
 # bu durum görmezden gelinir.
-try:
-    _ssl._create_default_https_context = _ssl._create_default_https_context  # noqa: keep ref
-except Exception:
-    pass
-
 _ORIGINAL_CREATE_DEFAULT_HTTPS = _ssl.create_default_context
 
 
